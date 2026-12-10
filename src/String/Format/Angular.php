@@ -396,13 +396,17 @@ class Angular extends Format
         if ($string->isICU && $translation != null) {
             $pattern = new Pattern($string->text);
 
-            if ($pattern->nodes[0] instanceof Placeholder && $pattern->nodes[0]->type == 'plural') {
+            // Same rule as prepareString(): a lone plural can have literal text around it, so it is not always the first node
+            $placeholders = array_filter($pattern->nodes, fn($node) => $node instanceof Placeholder);
+            $plural = count($placeholders) == 1 ? array_first($placeholders) : null;
+
+            if ($plural?->type == 'plural') {
                 // Denormalise the id
-                $translation = str_replace('{count,', "{{$pattern->nodes[0]->name},", $translation);
+                $translation = str_replace('{count,', "{{$plural->name},", $translation);
 
                 // Replace # with an Angular expression that formats the amount
                 if ($fixHashPluralSupport && str_contains($string->fullyQualifiedID(), '#')) {
-                    $translation = str_replace('#', "{{ {$pattern->nodes[0]->name} | number }}", $translation);
+                    $translation = self::replacePluralHash($translation, "{{ {$plural->name} | number }}");
                 }
 
                 // Remove the i18n pipe
@@ -415,6 +419,22 @@ class Angular extends Format
         }
 
         return $translation;
+    }
+
+    /**
+     * Replaces # with the given expression inside the plural expressions of an ICU message only: outside them, and in
+     * HTML entities such as &#39;, # is literal text
+     *
+     * @internal
+     */
+    public static function replacePluralHash(string $message, string $replacement): string
+    {
+        return preg_replace_callback(
+            // {name, plural, ...} with balanced braces; '{{' is an Angular interpolation, not an ICU expression
+            '/(?<!\{)\{[^{},]+,\s*(?:plural|selectordinal)\s*,(?:[^{}]++|(\{(?:[^{}]++|(?1))*+\}))*+\}/u',
+            fn(array $match) => preg_replace('/&#x?[0-9a-f]+;(*SKIP)(*FAIL)|#/i', $replacement, $match[0]),
+            $message
+        );
     }
 }
 
@@ -448,7 +468,17 @@ class Angular_HTML extends HTML
                 $translation = call_user_func($getTranslation, $string);
 
                 if ($translation != null && !empty($string->placeholders)) { // Restaurar expresiones Angular
-                    $translation = strtr($translation, $string->placeholders);
+                    $placeholders = $string->placeholders;
+
+                    // The '#' placeholder ({{ x | i18n:'#' }}) is the plural amount: a # elsewhere is literal text.
+                    // A marker keeps a single strtr() pass, so restored expressions are never replaced again
+                    if (isset($placeholders['#']) && $string->isICU) {
+                        $translation = Angular::replacePluralHash($translation, "\u{E000}");
+                        $placeholders["\u{E000}"] = $placeholders['#'];
+                        unset($placeholders['#']);
+                    }
+
+                    $translation = strtr($translation, $placeholders);
                 }
 
                 return Angular::fixTranslation($string, $translation, 'template', $this->addHashPluralSupport);

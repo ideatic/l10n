@@ -119,4 +119,84 @@ class FormatAngularTest extends TestCase
 
         $this->assertEquals($expected, $translated);
     }
+
+    /**
+     * The plural is not always the first node: the original argument name must be restored wherever it is
+     */
+    public function testIcuWithTextAround(): void
+    {
+        $input = "<p i18n>You have more than {a.length, plural, one {1 player} other {{{ a.length | number | i18n: '#' }} players}} now</p>";
+        $translations = [
+            'You have more than {count, plural, one {1 player} other {# players}} now'
+                => 'Tienes más de {count, plural, one {1 jugador} other {# jugadores}} ahora',
+        ];
+        $expected = '<p>Tienes más de {a.length, plural, one {1 jugador} other {{{ a.length | number }} jugadores}} ahora</p>';
+
+        foreach ([true, false] as $fixHashes) {
+            $format = new Angular();
+            $format->fixIcuPluralHashes = $fixHashes;
+            $this->assertEquals($expected, $this->_translateWith($format, $input, $translations));
+        }
+    }
+
+    /**
+     * A # outside the plural is literal text, both for the i18n:'#' placeholder and for the fixed hashes
+     */
+    public function testIcuLiteralHashOutsidePlural(): void
+    {
+        $translations = [
+            'Rank #1: {count, plural, one {1 day} other {# days}}' => 'Puesto #1: {count, plural, one {1 día} other {# días}}',
+        ];
+
+        $format = new Angular();
+        $format->fixIcuPluralHashes = true;
+        $this->assertEquals(
+            '<p>Puesto #1: {n, plural, one {1 día} other {{{ n | number }} días}}</p>',
+            $this->_translateWith($format, '<p i18n>Rank #1: {n, plural, one {1 day} other {# days}}</p>', $translations)
+        );
+
+        $format = new Angular();
+        $format->fixIcuPluralHashes = false;
+        $this->assertEquals(
+            '<p>Puesto #1: {n, plural, one {1 día} other {# días}}</p>',
+            $this->_translateWith($format, '<p i18n>Rank #1: {n, plural, one {1 day} other {# days}}</p>', $translations)
+        );
+
+        $this->assertEquals(
+            '<p>Puesto #1: {n, plural, one {1 día} other {{{ n | number }} días}}</p>',
+            $this->_translateWith(
+                new Angular(),
+                "<p i18n>Rank #1: {n, plural, one {1 day} other {{{ n | number | i18n:'#' }} days}}</p>",
+                $translations
+            )
+        );
+    }
+
+    /**
+     * Branches with nested braces (interpolations, a nested select) and HTML entities
+     */
+    public function testIcuNestedBranches(): void
+    {
+        $input = '<p i18n>Hi {{ user | i18n:"%user%" }}, {n, plural, one {1 day {g, select, a {A} other {B}}} other {# days {g, select, a {A} other {B}}}} left</p>';
+        $select = "{g, select, \n\ta {A}\n\tother {B}\n}";
+        $translations = [
+            "Hi %user%, {count, plural, one {1 day {$select}} other {# days {$select}}} left"
+                => 'Hola %user%, {count, plural, one {1 día {g, select, a {A} other {B}}} other {# días &#39;{g, select, a {A} other {B}}}} #restantes',
+        ];
+        $expected = '<p>Hola {{ user }}, {n, plural, one {1 día {g, select, a {A} other {B}}} other {{{ n | number }} días &#39;{g, select, a {A} other {B}}}} #restantes</p>';
+
+        $this->assertEquals($expected, $this->_translateWith(new Angular(), $input, $translations));
+    }
+
+    /**
+     * @param array<string, string> $translations
+     */
+    private function _translateWith(Angular $format, string $input, array $translations): string
+    {
+        return $format->translate(
+            $input,
+            fn($string) => $translations[$string->id] ?? throw new Exception("No translation for '{$string->id}'"),
+            'file.html'
+        );
+    }
 }
