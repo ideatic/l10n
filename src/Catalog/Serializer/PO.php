@@ -173,4 +173,11 @@ class PO extends Serializer
 
         return false;
     }
+
+    /** @inheritDoc */
+    protected function removeVolatileParts(string $content): string
+    {
+        // The header holds the export date (see generate())
+        return preg_replace('/^"PO-Revision-Date: [^"\r\n]*"$/m', '', $content);
+    }
 }

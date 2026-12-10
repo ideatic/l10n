@@ -129,9 +129,9 @@ class Extractor
                         mkdir(dirname($path), 0777, true);
                     }
 
-                    file_put_contents($path, $serializer->generate([$domain]));
+                    $written = $serializer->save($path, $serializer->generate([$domain]));
 
-                    echo "\tFile written at {$path}\n";
+                    echo $written ? "\tFile written at {$path}\n" : "\tFile unchanged at {$path}\n";
                 }
             }
         }
@@ -245,9 +245,9 @@ class Extractor
                 $domainNames = implode(', ', array_map(fn(Domain $domain): string => $domain->name, $group));
                 echo "\n\tGenerating {$domainNames}" . ($locale ? " ({$locale})" : '') . "...";
 
-                file_put_contents($path, $serializer->generate(array_values($group)));
+                $written = $serializer->save($path, $serializer->generate(array_values($group)));
 
-                echo "\tFile written at {$path}";
+                echo $written ? "\tFile written at {$path}" : "\tFile unchanged at {$path}";
             }
         }
 

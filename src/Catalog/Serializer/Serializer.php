@@ -7,6 +7,7 @@ namespace ideatic\l10n\Catalog\Serializer;
 use ideatic\l10n\Domain;
 use ideatic\l10n\Project;
 use InvalidArgumentException;
+use RuntimeException;
 use stdClass;
 
 /**
@@ -83,6 +84,41 @@ abstract class Serializer
      * @param list<Domain> $domains
      */
     public abstract function generate(array $domains, stdClass|Project|null $config = null): string;
+
+    /**
+     * Writes a generated document at the given path, unless the file already holds the same content apart from the
+     * parts that change on every export (such as the creation date). This keeps unchanged catalogs out of the version
+     * control history and does not touch their modification time.
+     *
+     * @return bool Whether the file was written
+     */
+    public function save(string $path, string $content): bool
+    {
+        if (is_file($path)) {
+            $current = file_get_contents($path);
+            if ($current === false) {
+                throw new RuntimeException("Unable to read '{$path}'");
+            }
+
+            if ($this->removeVolatileParts($current) === $this->removeVolatileParts($content)) {
+                return false;
+            }
+        }
+
+        if (file_put_contents($path, $content) === false) {
+            throw new RuntimeException("Unable to write '{$path}'");
+        }
+
+        return true;
+    }
+
+    /**
+     * Removes from a generated document the parts that change on every export, to compare it with a previous one
+     */
+    protected function removeVolatileParts(string $content): string
+    {
+        return $content;
+    }
 
     /**
      * Merges the comments of the different occurrences of a string with those of the previous catalog.

@@ -58,5 +58,12 @@ class PHP extends Serializer
 
         return implode(PHP_EOL, $php);
     }
+
+    /** @inheritDoc */
+    protected function removeVolatileParts(string $content): string
+    {
+        // The default comment holds the creation date (see generate())
+        return preg_replace('/^\/\* Created [^\r\n]* \*\/$/m', '', $content);
+    }
 }
 

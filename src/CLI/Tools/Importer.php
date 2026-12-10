@@ -329,8 +329,8 @@ class Importer
         }
 
         $catalogPath = IO::combinePaths($translationsStore->path, $fileName);
-        file_put_contents($catalogPath, $serializer->generate([$domain], $project));
+        $written = $serializer->save($catalogPath, $serializer->generate([$domain], $project));
 
-        echo "\t\t" . strtr('Written %path%', ['%path%' => $catalogPath,]) . "\n";
+        echo "\t\t" . strtr($written ? 'Written %path%' : 'Unchanged %path%', ['%path%' => $catalogPath,]) . "\n";
     }
 }
