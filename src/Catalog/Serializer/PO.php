@@ -48,7 +48,7 @@ class PO extends Serializer
             if (isset($pluralForms[$this->locale])) {
                 $po[] = '"Plural-Forms: ' . $pluralForms[$this->locale] . '\n"';
             } else {
-                foreach (Locale::getVariants($this->locale) as $locale) {
+                foreach (Locale::getFallbackChain($this->locale) as $locale) {
                     if (isset($pluralForms[$locale])) {
                         $po[] = '"Plural-Forms: ' . $pluralForms[$locale] . '\n"';
                         break;

@@ -36,10 +36,7 @@ class Projects implements Provider, \ideatic\l10n\Translation\CatalogProvider
 
         $testLocales = [$locale];
         if ($allowFallback) {
-            $testLocales = Locale::getVariants($locale);
-            foreach (Locale::getFallback($locale) as $fallback) {
-                $testLocales[] = $fallback;
-            }
+            $testLocales = Locale::getFallbackChain($locale);
             $testLocales[] = $this->config->fallbackLocale ?? 'en';
 
             $testLocales = array_unique($testLocales);
