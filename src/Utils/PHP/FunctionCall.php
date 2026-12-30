@@ -219,6 +219,14 @@ class FunctionCall
     }
 
     /**
+     * Tells whether the parameter at the given index is a literal null
+     */
+    public function isNull(int $index): bool
+    {
+        return strtolower(trim($this->arguments[$index] ?? '')) === 'null';
+    }
+
+    /**
      * Tells whether the parameter at the given index is an array
      */
     public function isArray(int $index): bool

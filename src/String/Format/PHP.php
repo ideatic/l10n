@@ -25,7 +25,7 @@ class PHP extends Format
     {
         $offsetCorrection = 0;
         foreach ($this->getStrings($content, $context) as $string) {
-            if (!empty($string->requestedLocale)) { // The string is expected in a specific locale
+            if (isset($string->requestedLocale)) { // The string is expected in a specific locale
                 continue;
             }
 
@@ -85,15 +85,18 @@ class PHP extends Format
                 }
 
                 // Choose localization group
-                if (isset($call->arguments[$domainIndex])) {
+                if (isset($call->arguments[$domainIndex]) && !$call->isNull($domainIndex)) {
                     $string->domainName = $call->parseArgument($domainIndex);
                 } else {
                     $string->domainName = $this->defaultDomain;
                 }
 
                 // Requested locale
-                if (isset($call->arguments[$domainIndex + 1])) {
-                    $string->requestedLocale = $call->parseArgument($domainIndex);
+                if (isset($call->arguments[$domainIndex + 1]) && !$call->isNull($domainIndex + 1)) {
+                    // When it is only known at run time, its code is kept, which is enough to tell that there is one
+                    $string->requestedLocale = $call->isConstantString($domainIndex + 1)
+                        ? $call->parseArgument($domainIndex + 1)
+                        : trim($call->arguments[$domainIndex + 1]);
                 }
 
                 $found[] = $string;
