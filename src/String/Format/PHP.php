@@ -105,14 +105,19 @@ class PHP extends Format
 
     private function _getTranslationCode(LString $string, string $translatedString): string
     {
-        // Get the translated string
-        $translatedString = var_export($translatedString, true);
-
         /** @var FunctionCall $phpCall */
         $phpCall = $string->raw;
 
+        if (!array_is_list($phpCall->arguments)) { // Named arguments are not analysed: leave the call to be translated at run time
+            return $phpCall->code;
+        }
+
+        // Get the translated string
+        $translatedString = var_export($translatedString, true);
+
         switch ($phpCall->method) {
             case '__':
+            case '_x':
             case 'translate':
                 return $translatedString;
 
@@ -133,7 +138,11 @@ class PHP extends Format
 
             case '_icu':
             case 'formatICU':
-                $arguments = $phpCall->arguments[2] ?? '[]';
+                if (isset($phpCall->arguments[3])) { // Explicit locale or options: they would be lost
+                    return $phpCall->code;
+                }
+
+                $arguments = $phpCall->arguments[1] ?? '[]';
                 return "_icu({$translatedString},{$arguments}, null, null, false)";
         }
 
